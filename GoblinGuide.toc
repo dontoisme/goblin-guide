@@ -2,7 +2,7 @@
 ## Title: Goblin Guide
 ## Notes: Today's plan for making gold: what to craft, post and collect, ranked by gold per minute. /gg
 ## Author: donto
-## Version: 0.9.2
+## Version: 0.9.3
 ## IconTexture: Interface\Icons\Trade_Engineering
 ## SavedVariables: GoblinGuideDB
 ## OptionalDeps: TradeSkillMaster, Auctionator, Syndicator, Goldwright

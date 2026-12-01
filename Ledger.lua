@@ -37,6 +37,7 @@ local function ItemIDByName(name, char)
     end
   end
 end
+ns.ItemIDByName = ItemIDByName
 
 -- Each mail's arrival time is stable between scans (now - (30 - daysLeft) days),
 -- so mails are keyed by character, subject, gold and arrival hour. Identical

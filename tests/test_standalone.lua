@@ -175,5 +175,63 @@ local leather
 for _, st in ipairs(plan2.steps) do if st.section == "Post" and st.itemID == 2318 then leather = st end end
 check(leather and table.concat(leather.why, " "):find("price from your AH log"), "post step names the log as its price")
 
+-- Post list: progress shows inline, and each character ticks off in the detail.
+ns.Progress.Log().posts.Grizzle = { [2589] = 8 }
+local _, lines2 = planTab.build()
+local linenRow
+for _, l in ipairs(lines2) do if l.cells and clean(l.cells[2]):find("item2589") then linenRow = clean(l.cells[2]) end end
+print("  POSTROW", linenRow)
+check(linenRow and linenRow:find("8 of 20 posted"), "plan row shows posting progress")
+local pstep
+for _, st in ipairs(ns.BuildPlan({ minutes = 30 }).steps) do if st.id == "post:2589:Grizzle" then pstep = st end end
+local _, prow = pstep.detail.build()
+check(clean(prow[1].cells[4]):find("8 posted"), "post detail: partly posted: " .. clean(prow[1].cells[4]))
+ns.Progress.Log().posts.Grizzle[2589] = 20
+_, prow = pstep.detail.build()
+check(clean(prow[1].cells[4]):find("posted 20") and prow[1].dim, "post detail: ticked and greyed when posted")
+
+-- Payouts: a sale heard in chat, confirmed at the AH, arriving, collected.
+ERR_AUCTION_SOLD_S = "A buyer has been found for your auction of %s."
+local key = "Grizzle-Alliance"
+GoblinGuideDB.chars[key].auctions = { time = os.time(), list = {
+  { itemID = 2318, link = "|cffffffff|Hitem:2318|h[Light Leather]|h|r", qty = 12, unit = 150, status = 0 } } }
+local t0 = os.time()
+time = function() return t0 end
+fire("CHAT_MSG_SYSTEM", "A buyer has been found for your auction of Light Leather.")
+local ps = ns.PayoutSummary()
+check(#ps.list == 1 and ps.list[1].dueAt == t0 + 3600 and ps.list[1].money == math.floor(150 * 12 * 0.95),
+  "sale heard in chat: payout due in an hour, money from the listing")
+local prow2 = ns.PayoutRow()
+print("  PAYROW", clean(prow2.text))
+check(prow2.text:find("on the way") and prow2.text:find("1h 0m"), "plan row counts down")
+C_AuctionHouse = { GetNumOwnedAuctions = function() return 1 end,
+  GetOwnedAuctionInfo = function() return { itemKey = { itemID = 2318 }, itemLink = "|cffffffff|Hitem:2318|h[Light Leather]|h|r",
+    quantity = 12, buyoutAmount = 1800, status = 1, timeLeftSeconds = 3000, auctionID = 77 } end,
+  PostCommodity = function() end, PostItem = function() end }
+time = function() return t0 + 300 end
+fire("OWNED_AUCTIONS_UPDATED")
+ps = ns.PayoutSummary()
+check(#ps.list == 1 and ps.list[1].exact and ps.list[1].dueAt == t0 + 300 + 3000 and ps.list[1].money == math.floor(1800 * 0.95),
+  "AH visit confirms it: exact time, no duplicate")
+for _, t in ipairs(ns.UI.Tabs()) do if t.key == "auctions" then
+  local head, out = t.build("sold")
+  for _, l in ipairs(out) do print("  AUCTIONS", clean(l.header or table.concat(l.cells, " | "))) end
+  check(out[2] and clean(out[2].cells[4]):find("Grizzle"), "Auctions tab lists the payout")
+end end
+time = function() return t0 + 3400 end
+local printed = {}
+local oldPrint = print
+print = function(...) printed[#printed + 1] = table.concat({ ... }, " ") oldPrint(...) end
+-- The payout ticker also runs shortly after login:
+fire("PLAYER_LOGIN")
+print = oldPrint
+local said = table.concat(printed, "\n")
+check(said:find("in Grizzle's mailbox"), "chat says when it reaches the mailbox")
+ps = ns.PayoutSummary()
+check(ps.inMail == math.floor(1800 * 0.95) and not ps.next, "now counted as in the mailbox")
+fire("MAIL_SHOW"); fire("MAIL_INBOX_UPDATE"); fire("MAIL_CLOSED")
+check(#ns.PayoutSummary().list == 0 and ns.PayoutRow() == nil, "cleared once the mailbox is opened")
+time = os.time
+
 print(fails == 0 and "ALL OK" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)

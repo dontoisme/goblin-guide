@@ -21,6 +21,10 @@ only reads and suggests.
 - **Market timing**: each item's price is compared with its normal range
   (buy zone, sell zone, spike), with a calendar for raid unlocks and the weekly
   cycle. Raid mats are held into the run-up and bought in the post-raid flood.
+- **Payouts**: sold auctions pay out an hour later. Goblin Guide notes each
+  sale from the chat message (no need to be at the AH), counts down to the
+  mail, and tells you in chat when the gold reaches a character's mailbox,
+  including sales that paid out while you were logged out.
 - **Path**: progress to the next wallet tier, plus a list of long-term
   milestones (professions, levels, cooldown recipes).
 - **Assets, Auctions, Ledger, Market and Characters tabs**: net worth by

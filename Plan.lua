@@ -417,14 +417,25 @@ local function PostSteps(steps, holdings, consumed, listed, holds)
                   for c in pairs(h.holders) do names[#names + 1] = c end
                   table.sort(names, function(a, b) return h.holders[a] > h.holders[b] end)
                   local plan = PostShares(h.holders, n, p.net)
-                  local role = {}
+                  local log = ns.Progress and ns.Progress.Log and ns.Progress.Log()
+                  local TICK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:0|t "
+                  local role, done = {}, {}
                   for _, x in ipairs(plan) do
-                    role[x.char] = string.format("Posts %d", x.n)
+                    local posted = log and log.posts[x.char] and log.posts[x.char][itemID] or 0
+                    if posted >= x.n then
+                      role[x.char] = string.format("%s|cff00ff00posted %d|r", TICK, posted)
+                      done[x.char] = true
+                    elseif posted > 0 then
+                      role[x.char] = string.format("Posts %d  |cff00ff00(%d posted)|r", x.n, posted)
+                    else
+                      role[x.char] = string.format("Posts %d", x.n)
+                    end
                     for _, o in ipairs(x.mailers) do role[o] = "Mail to " .. x.char .. " (too few to post alone)" end
                   end
                   for _, c in ipairs(names) do
                     local kk = h.holders[c]
-                    out[#out + 1] = { cells = { c, kk, Money(kk * p.net), role[c] or "Keep" }, itemID = itemID }
+                    out[#out + 1] = { cells = { c, kk, Money(kk * p.net), role[c] or "Keep" }, itemID = itemID,
+                                      dim = done[c] or nil }
                   end
                   return { tiles = { { "Each, after the cut", Money(p.net) }, { "Plan to post", tostring(n) },
                     { "Region sells/day", tostring(p.spd or 0) } },
@@ -765,6 +776,11 @@ local function Build()
       if plan.milestoneRow then table.insert(plan.steps, 2, plan.milestoneRow) end
     elseif not ok then ns.Safe("path", error, row) end
   end
+  if ns.PayoutRow then
+    local ok, row = pcall(ns.PayoutRow)
+    if ok and row then plan.steps[#plan.steps + 1] = row
+    elseif not ok then ns.Safe("payouts", error, row) end
+  end
   if ns.SetupRow then
     local ok, row = pcall(ns.SetupRow)
     if ok and row then table.insert(plan.steps, 1, row)
@@ -872,7 +888,7 @@ local function Build()
       out[#out + 1] = { header = s.section }
       last = s.section
     end
-    local why
+    local why, partial
     if e.done then
       why = { s.auto and "Done: Goblin Guide saw it happen." or "Ticked off by you.", s.text,
               "Untick to bring it back into the plan." }
@@ -883,13 +899,15 @@ local function Build()
       if ns.Progress and d.planned[s.id] then isDone, progress = ns.Progress.IsDone(s.id, s, d.planned[s.id]) end
       if type(progress) == "number" and progress > 0 then
         why[#why + 1] = string.format("|cff00ff00Progress today: %d of %d.|r", progress, d.planned[s.id].n)
+        partial = string.format("  |cff00ff00%d of %d %s|r", progress, d.planned[s.id].n,
+          s.section == "Post" and "posted" or s.section == "Craft" and "made" or "done")
       end
       if (s.gold or 0) > 0 then
         why[#why + 1] = string.format("About +%s for %.1f minutes (%s a minute).",
           Money(s.gold), s.minutes, Money(s.gold / math.max(s.minutes or 0, 0.1)))
       end
     end
-    local text = s.text
+    local text = s.text .. (partial or "")
     if e.mailTo then
       local held
       if s.itemID and lastHoldings and lastHoldings[s.itemID] then held = lastHoldings[s.itemID].holders[me] end
