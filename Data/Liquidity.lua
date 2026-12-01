@@ -19,6 +19,10 @@ ns.Data.liquidity = {
   fallbackSources = { "DBRegionSaleAvg", "DBRegionMarketAvg" },
   soldPerDaySource = "DBRegionSoldPerDay",   -- raw units/day (verified 2026-11-30: Linen 10612)
   vendorSource = "VendorSell",
+  -- Without TSM or Auctionator: your own log of AH prices (lowest listing you
+  -- saw each day). Median of the last logDays entries, none older than logMaxDays.
+  logDays = 3,
+  logMaxDays = 7,
 }
 
 -- Items Forever lists a vendor price for but vendors refuse ("doesn't want

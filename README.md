@@ -30,9 +30,9 @@ only reads and suggests.
 ## Requirements
 
 Only the WoW Forever client (interface 16001). Goblin Guide works on its own:
-it records each character's bags, bank and mail itself, uses prices you've
-seen at the auction house, and posts one stack per item as a test when it has
-no sales data.
+it records each character's bags, bank and mail itself, remembers every price
+you see at the auction house for a week (browse or search for what you hold),
+and posts one stack per item as a test when it has no sales data.
 
 ### Addons that make it better
 

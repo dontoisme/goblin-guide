@@ -432,7 +432,10 @@ local function PostSteps(steps, holdings, consumed, listed, holds)
                 end,
               },
               why = {
-                string.format("%s each after the cut (the lower of TSM market value and region sale price).", Money(p.net)),
+                string.format("%s each after the cut (%s).", Money(p.net),
+                  (p.source == "DBMarket" or p.source == "DBRecent") and "the lower of TSM market value and recent price"
+                  or tostring(p.source or "?"):match("^DB") and ("TSM " .. p.source)
+                  or ("price from " .. tostring(p.source or "?"))),
                 (SalesText(p.spd, itemID):gsub("^s", "S")) .. ".",
                 ns.PostTimingNote and ns.PostTimingNote(itemID, h.link) or nil,
                 ns.PostHowNote and ns.PostHowNote(itemID) or nil,

@@ -76,12 +76,15 @@ function ns.SetupChecks()
   -- Optional addons
   local tsm = ns.TSMValue and ns.TSMValue("DBMarket", "i:2589") ~= nil   -- Linen Cloth
   local auctionator = Auctionator and Auctionator.API and Auctionator.API.v1 and true or false
-  add({ done = tsm or auctionator, who = "",
+  local logged = ns.LoggedPriceCount and ns.LoggedPriceCount() or 0
+  local maxDays = ns.Data.liquidity.logMaxDays
+  add({ done = tsm or auctionator or logged > 0, who = "",
         text = tsm and "Prices: TSM" or auctionator and "Prices: Auctionator scans"
-          or "Prices: only what you've seen at the AH today",
+          or string.format("Prices: your AH log (%d item%s)", logged, logged == 1 and "" or "s"),
         how = tsm and "TSM's desktop app keeps prices for every item."
           or auctionator and "Run a scan at the AH now and then. TSM with its desktop app prices everything without scanning."
-          or "Search the AH for what you hold; prices count for 3 hours. TSM (with its desktop app) or Auctionator give lasting prices." })
+          or string.format("Search the AH for what you hold: each price you see is kept for %d days. "
+            .. "TSM (with its desktop app) or Auctionator price everything without searching.", maxDays) })
   local gw = ns.GoldwrightPack and ns.GoldwrightPack() ~= nil
   local spd = ns.TSMValue and ns.TSMValue(ns.Data.liquidity.soldPerDaySource, "i:2589") ~= nil
   add({ done = gw or spd, who = "",

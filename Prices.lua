@@ -51,6 +51,13 @@ function ns.ItemPrice(itemID, itemLink)
     local ok, v = pcall(Auctionator.API.v1.GetAuctionPriceByItemID, "GoblinGuide", itemID)
     if ok and type(v) == "number" and v > 0 then lowest, source = v, "Auctionator" end
   end
+  if not lowest and ns.LoggedPrice then
+    local v, age = ns.LoggedPrice(itemID)
+    if v then
+      lowest = v
+      source = age == 0 and "your AH log (today)" or string.format("your AH log (%d day%s ago)", age, age == 1 and "" or "s")
+    end
+  end
   local vendor = TSMValue(L.vendorSource, key)
   if not vendor then
     local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo

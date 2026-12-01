@@ -46,6 +46,35 @@ local function Record(itemID, price)
 end
 ns.RecordPrice = Record
 
+-- Price from your own log when nothing else has one (no TSM, no Auctionator):
+-- the median of the last few logged days within the last week, so one odd
+-- cheap listing doesn't set it. Returns price, days since the newest entry.
+function ns.LoggedPrice(itemID)
+  local e = ns.db and ns.db.priceLog and ns.db.priceLog[itemID]
+  if not e then return nil end
+  local L = ns.Data.liquidity
+  local today = UtcDay()
+  local days = {}
+  for d in pairs(e) do
+    if today - d <= L.logMaxDays then days[#days + 1] = d end
+  end
+  if #days == 0 then return nil end
+  table.sort(days, function(a, b) return a > b end)
+  local vals = {}
+  for i = 1, math.min(#days, L.logDays) do vals[#vals + 1] = e[days[i]] end
+  table.sort(vals)
+  return vals[math.floor((#vals + 1) / 2)], today - days[1]
+end
+
+-- How many items have a usable logged price (setup checklist).
+function ns.LoggedPriceCount()
+  local n = 0
+  for itemID in pairs(ns.db and ns.db.priceLog or {}) do
+    if ns.LoggedPrice(itemID) then n = n + 1 end
+  end
+  return n
+end
+
 local function Prune()
   local cutoff = UtcDay() - KEEP_DAYS
   for id, e in pairs(Log()) do

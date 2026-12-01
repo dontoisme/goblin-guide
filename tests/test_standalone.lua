@@ -130,5 +130,27 @@ check(open3 == 2, "new alt: bank and mailbox to do (got " .. open3 .. ")")
 local a = ns.ComputeAssets()
 check(a and a.total.gold == 52000 and #a.chars == 2, "assets: gold and both characters")
 
+-- No Auctionator either: prices from your own AH log.
+Auctionator = nil
+ns.ClearPriceCache()
+local today = math.floor(os.time() / 86400)
+GoblinGuideDB.priceLog = {
+  [2589] = { [today] = 28, [today - 1] = 5, [today - 2] = 32, [today - 3] = 1 },   -- median of last 3 = 28
+  [2318] = { [today - 2] = 160 },                                                  -- 2 days old
+  [2770] = { [today - 9] = 45 },                                                   -- too old
+}
+local pl = ns.ItemPrice(2589)
+check(pl.net == math.floor(28 * 0.95) and pl.source == "your AH log (today)", "Linen priced from the log's median: " .. tostring(pl.source))
+check(ns.ItemPrice(2318).source == "your AH log (2 days ago)", "Light Leather: 2-day-old log price")
+check(ns.ItemPrice(2770).net == nil, "a 9-day-old price is too old")
+local rows2 = ns.SetupChecks()
+local priceRow
+for _, r in ipairs(rows2) do if r.text:find("^Prices") then priceRow = r end end
+check(priceRow and priceRow.done and priceRow.text == "Prices: your AH log (2 items)", "setup shows the log as the price source: " .. (priceRow and priceRow.text or "?"))
+local plan2 = ns.BuildPlan({ minutes = 30 })
+local leather
+for _, st in ipairs(plan2.steps) do if st.section == "Post" and st.itemID == 2318 then leather = st end end
+check(leather and table.concat(leather.why, " "):find("price from your AH log"), "post step names the log as its price")
+
 print(fails == 0 and "ALL OK" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)
