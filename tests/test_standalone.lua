@@ -23,7 +23,8 @@ C_Timer = { After = function(_, fn) fn() end }
 SlashCmdList = {}; wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
 IsShiftKeyDown = function() return false end; time = os.time; date = os.date; InCombatLockdown = function() return false end
 local STACK = { [2589] = 20, [2318] = 20, [2770] = 20, [6948] = 1 }
-GetItemInfo = function(id) return "item" .. id, nil, 1, nil, nil, nil, nil, STACK[id] or 1, nil, nil, 0 end
+local VENDOR = { [4865] = 300, [5498] = 250 }
+GetItemInfo = function(id) return "item" .. id, nil, 1, nil, nil, nil, nil, STACK[id] or 1, nil, nil, VENDOR[id] or 0 end
 local hooks = {}
 hooksecurefunc = function(a, b, c) if type(a) == "string" then hooks[a] = b else hooks[b] = c end end
 SendMail = function() end
@@ -37,14 +38,15 @@ Enum = { BagIndex = { Backpack = 0, Bag_1 = 1, Bag_2 = 2, Bag_3 = 3, Bag_4 = 4, 
                       CharacterBankTab_1 = 6, CharacterBankTab_2 = 7 } }
 local slots = {
   [0] = { { itemID = 2589, stackCount = 20 }, { itemID = 2589, stackCount = 15 }, { itemID = 2318, stackCount = 12 },
-          { itemID = 6948, stackCount = 1, isBound = true } },
+          { itemID = 6948, stackCount = 1, isBound = true },
+          { itemID = 4865, stackCount = 5, quality = 0 }, { itemID = 5498, stackCount = 2, quality = 0 } },
   [6] = { { itemID = 2770, stackCount = 40 } },
 }
 C_Container = {
   GetContainerNumSlots = function(bag) return slots[bag] and 16 or 0 end,
   GetContainerItemInfo = function(bag, slot)
     local it = slots[bag] and slots[bag][slot]
-    if it then return { itemID = it.itemID, stackCount = it.stackCount, isBound = it.isBound, quality = 1,
+    if it then return { itemID = it.itemID, stackCount = it.stackCount, isBound = it.isBound, quality = it.quality or 1,
                         hyperlink = "|Hitem:" .. it.itemID .. "|h" } end
   end,
 }
@@ -88,7 +90,7 @@ local plan = ns.BuildPlan({ minutes = 30 })
 local posts = {}
 for _, s in ipairs(plan.steps) do
   print("  STEP", s.section, clean(s.text))
-  if s.section == "Post" then posts[s.itemID] = s end
+  if s.section == "Post" and s.itemID then posts[s.itemID] = s end
 end
 local planTab
 for _, t in ipairs(ns.UI.Tabs()) do if t.key == "plan" then planTab = t end end
@@ -129,6 +131,27 @@ check(open3 == 2, "new alt: bank and mailbox to do (got " .. open3 .. ")")
 -- Assets without Syndicator.
 local a = ns.ComputeAssets()
 check(a and a.total.gold == 52000 and #a.chars == 2, "assets: gold and both characters")
+
+-- Vendor list ticks off as you sell.
+local vstep
+for _, st in ipairs(ns.BuildPlan({ minutes = 30 }).steps) do if st.id == "vendor" then vstep = st end end
+check(vstep ~= nil, "vendor step planned for the junk")
+local function vrows()
+  local head, out = vstep.detail.build()
+  local t = {}
+  for _, l in ipairs(out) do t[#t + 1] = clean(l.header or table.concat(l.cells, " | ")) end
+  return t, head
+end
+table.remove(slots[0], 5)   -- sell the 5 x item4865
+fire("BAG_UPDATE_DELAYED")
+local after, head = vrows()
+for _, l in ipairs(after) do print("  VENDOR", l) end
+check(after[3] and after[3]:find("item4865") and after[3]:find("sold"), "sold row is greyed with a tick, at the bottom")
+check(after[1]:find("left of"), "header shows what's left: " .. after[1])
+table.remove(slots[0], 5)   -- and the 2 x item5498
+fire("BAG_UPDATE_DELAYED")
+after, head = vrows()
+check(after[1]:find("all sold"), "all sold: " .. after[1])
 
 -- No Auctionator either: prices from your own AH log.
 Auctionator = nil

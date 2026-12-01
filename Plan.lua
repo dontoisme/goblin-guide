@@ -463,32 +463,61 @@ local function PostSteps(steps, holdings, consumed, listed, holds)
         title = "Sell to a vendor",
         columns = { { "Item", 300 }, { "Qty", 60, "RIGHT" }, { "Each", 90, "RIGHT" }, { "Value", 100, "RIGHT" } },
         build = function(filter)
-          local byChar, totals = {}, {}
+          -- vendorList is the list as planned; compare with what's held now, so
+          -- rows tick off as you sell (or mail, or use) them.
+          local now = ns.Holdings() or {}
+          local byChar, totals, left = {}, {}, {}
           for _, v in ipairs(vendorList) do
             for char, n in pairs(v.holders or {}) do
               if n > 0 then
+                local h = now[v.itemID]
+                local k = math.min(n, h and h.holders[char] or 0)
                 byChar[char] = byChar[char] or {}
-                table.insert(byChar[char], { v = v, n = n })
+                table.insert(byChar[char], { v = v, n = n, left = k })
                 totals[char] = (totals[char] or 0) + n * v.unit
+                left[char] = (left[char] or 0) + k * v.unit
               end
             end
           end
           local chars = {}
           for c in pairs(byChar) do chars[#chars + 1] = c end
-          table.sort(chars, function(a, b) return totals[a] > totals[b] end)
+          table.sort(chars, function(a, b)
+            if (left[a] > 0) ~= (left[b] > 0) then return left[a] > 0 end
+            return totals[a] > totals[b]
+          end)
+          local TICK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:0|t "
           local out, tiles = {}, {}
           for _, c in ipairs(chars) do
-            if #tiles < 6 then tiles[#tiles + 1] = { c, Money(totals[c]), nil, c } end
-            if not filter or filter == c then
-              out[#out + 1] = { header = c .. "   |cffaaaaaa" .. Money(totals[c]) .. "|r" }
-              table.sort(byChar[c], function(a, b) return a.n * a.v.unit > b.n * b.v.unit end)
+            local done = left[c] == 0
+            if #tiles < 6 then
+              tiles[#tiles + 1] = { c, done and (TICK .. "|cff00ff00sold|r") or Money(left[c]), nil, c }
             end
-            for _, e in ipairs((not filter or filter == c) and byChar[c] or {}) do
-              out[#out + 1] = { cells = { ItemName(e.v.itemID, e.v.link), e.n, Money(e.v.unit), Money(e.n * e.v.unit) },
-                itemID = e.v.itemID }
+            if not filter or filter == c then
+              out[#out + 1] = { header = c .. "   |cffaaaaaa" .. (done and (TICK .. "all sold, " .. Money(totals[c]))
+                or (left[c] < totals[c] and (Money(left[c]) .. " left of " .. Money(totals[c])) or Money(totals[c]))) .. "|r" }
+              table.sort(byChar[c], function(a, b)
+                if (a.left > 0) ~= (b.left > 0) then return a.left > 0 end
+                return a.n * a.v.unit > b.n * b.v.unit
+              end)
+              for _, e in ipairs(byChar[c]) do
+                local cells
+                if e.left == 0 then
+                  local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+                  local name = getInfo and getInfo(e.v.itemID) or ("item " .. e.v.itemID)
+                  cells = { TICK .. "|cff777777" .. name .. "|r", "|cff777777" .. e.n .. "|r",
+                            "|cff777777" .. Money(e.v.unit):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. "|r",
+                            "|cff00ff00sold|r" }
+                elseif e.left < e.n then
+                  cells = { ItemName(e.v.itemID, e.v.link), string.format("%d |cff777777/ %d|r", e.left, e.n),
+                            Money(e.v.unit), Money(e.left * e.v.unit) }
+                else
+                  cells = { ItemName(e.v.itemID, e.v.link), e.n, Money(e.v.unit), Money(e.n * e.v.unit) }
+                end
+                out[#out + 1] = { cells = cells, itemID = e.v.itemID }
+              end
             end
           end
-          return { tiles = tiles, note = "Bags, bank and mail. Click a character to see only theirs." }, out
+          return { tiles = tiles, note = "Bags, bank and mail. Rows tick off as you sell. Click a character to see only theirs." }, out
         end,
       },
     }
