@@ -130,7 +130,7 @@ SlashCmdList.GOBLINGUIDE = function(msg)
     ns.Safe("/gg " .. cmd, ns.commands[cmd], rest)
   elseif cmd == "help" then
     ns.Print("/gg opens the window.  /gg plan | assets | auctions | characters | status opens a tab.")
-    print("  /gg minutes 10|30|60, /gg me (only this character's steps), /gg gwsuffix (Goldwright: base item vs exact suffix), /gg icon (next minimap icon), /gg minimap (show/hide button), /gg chat <name>")
+    print("  /gg setup (what's left to set up), /gg minutes 10|30|60, /gg me (only this character's steps), /gg gwsuffix (Goldwright: base item vs exact suffix), /gg icon (next minimap icon), /gg minimap (show/hide button), /gg chat <name>")
   else
     ns.UI.Open(cmd)   -- a tab name, or the last tab if unknown
   end

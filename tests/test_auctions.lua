@@ -23,7 +23,7 @@ TSM_API = { GetCustomPriceValue = function(src, s)
   local f = fake[tonumber(s:match("i:(%d+)"))]; if not f then return nil end
   if src == "DBMinBuyout" then return f[1] elseif src == "DBMarket" then return f[2] elseif src == "DBRegionSoldPerDay" then return 42 end end }
 local ns = {}
-for _, f in ipairs({ "Data/Cooldowns.lua", "Data/Liquidity.lua", "Core.lua", "UI.lua", "Characters.lua", "Auctions.lua" }) do
+for _, f in ipairs({ "Data/Cooldowns.lua", "Data/Liquidity.lua", "Core.lua", "UI.lua", "Characters.lua", "Inventory.lua", "Auctions.lua" }) do
   assert(loadfile(f))("GoblinGuide", ns)
 end
 handlers[1](nil, "ADDON_LOADED", "GoblinGuide")

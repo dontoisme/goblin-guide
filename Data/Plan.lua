@@ -41,6 +41,7 @@ ns.Data.plan = {
   -- With Goldwright: your share of your house's proven sales per day while a
   -- listing is up. Guess; the Ledger's sell-through rate shows if it's too high.
   houseCapture = 0.05,
+  guessPostUnits = 20,     -- no sales data at all: post one stack, at most this many
   daysHeld = 2,            -- a 24h listing, reposted once
   minStepGold = 500,       -- skip steps worth less than 5s
   minGainPerCraft = 5,     -- craft only if it beats selling the mats raw by 5c a craft

@@ -43,7 +43,7 @@ Syndicator = { API = {
   GetByCharacterFullName = function(n) return SYNDICATOR_DATA.Characters[n] end } }
 dofile(arg[3])   -- GoblinGuideDB: recipes, cooldowns, listings
 local ns = {}
-for _, f in ipairs({ "Data/Cooldowns.lua", "Data/Liquidity.lua", "Data/Plan.lua", "Data/Calendar.lua", "Core.lua", "Characters.lua", "Probe.lua", "Prices.lua", "Auctions.lua", "Assets.lua", "Market.lua", "Plan.lua", "Progress.lua" }) do
+for _, f in ipairs({ "Data/Cooldowns.lua", "Data/Liquidity.lua", "Data/Plan.lua", "Data/Calendar.lua", "Core.lua", "Characters.lua", "Inventory.lua", "Probe.lua", "Prices.lua", "Auctions.lua", "Assets.lua", "Market.lua", "Plan.lua", "Progress.lua", "Setup.lua" }) do
   assert(loadfile(f))("GoblinGuide", ns)
 end
 handlers[1](nil, "ADDON_LOADED", "GoblinGuide")

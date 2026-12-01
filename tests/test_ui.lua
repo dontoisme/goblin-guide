@@ -73,7 +73,7 @@ if os.getenv("GW_PACK") then
   for _, f in ipairs({ "Data.lua", "Items1.lua", "Items2.lua", "Hist1.lua", "Hours1.lua" }) do dofile(os.getenv("GW_PACK") .. "/" .. f) end
 end
 local ns = {}
-for _, f in ipairs({ "Data/Cooldowns.lua", "Data/Liquidity.lua", "Data/Plan.lua", "Data/Calendar.lua", "Core.lua", "Patches.lua", "UI.lua", "Characters.lua", "Probe.lua", "Prices.lua", "Auctions.lua", "Assets.lua", "PriceHistory.lua", "Market.lua", "Ledger.lua", "Methods.lua", "Plan.lua", "Progress.lua", "Minimap.lua" }) do
+for _, f in ipairs({ "Data/Cooldowns.lua", "Data/Liquidity.lua", "Data/Plan.lua", "Data/Calendar.lua", "Core.lua", "Patches.lua", "UI.lua", "Characters.lua", "Inventory.lua", "Probe.lua", "Prices.lua", "Auctions.lua", "Assets.lua", "PriceHistory.lua", "Market.lua", "Ledger.lua", "Methods.lua", "Plan.lua", "Progress.lua", "Setup.lua", "Minimap.lua" }) do
   assert(loadfile(f))("GoblinGuide", ns)
 end
 handlers[1](nil, "ADDON_LOADED", "GoblinGuide")

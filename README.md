@@ -29,21 +29,27 @@ only reads and suggests.
 
 ## Requirements
 
-- The WoW Forever client (interface 16001).
-- Optional, but the plan is much better with them:
-  - [TradeSkillMaster](https://tradeskillmaster.com) and its desktop app,
-    for prices and sales rates.
-  - [Syndicator](https://www.curseforge.com/wow/addons/syndicator), for
-    inventory across characters.
-  - Auctionator, for live scan prices.
-  - Goldwright, for house sales history.
+Only the WoW Forever client (interface 16001). Goblin Guide works on its own:
+it records each character's bags, bank and mail itself, uses prices you've
+seen at the auction house, and posts one stack per item as a test when it has
+no sales data.
+
+### Addons that make it better
+
+| Addon | Adds |
+| --- | --- |
+| [TradeSkillMaster](https://tradeskillmaster.com) + its desktop app | Prices for every item without scanning, region sales rates, vendor prices. The biggest upgrade. |
+| Goldwright + its data pack | Proven sales per day on your own house (better sell amounts), 30 days of price history (buy and sell zones from day one), the best hours to post. |
+| [Syndicator](https://www.curseforge.com/wow/addons/syndicator) | Your other characters' items without logging in to them, including anything from before Goblin Guide was installed. |
+| Auctionator | Lasting scan prices without TSM, `/gg shop` shopping lists, and its Cancelling tab for undercut listings. |
 
 ## Install
 
 Copy or clone this folder to
 `World of Warcraft/_forever_/Interface/AddOns/GoblinGuide` and restart the
-game. Log in once on each character, and open each profession window once, so
-the addon can learn your recipes.
+game. The plan's first row is a **setup checklist** (`/gg setup` opens it):
+log in on each character, visit the bank and mailbox once, and open each
+crafting profession window once. It disappears when everything is seen.
 
 ## Commands
 
@@ -51,6 +57,7 @@ the addon can learn your recipes.
 | --- | --- |
 | `/gg` | Open or close the window (the minimap button does the same) |
 | `/gg plan`, `assets`, `auctions`, `characters`, `status` | Open a tab |
+| `/gg setup` | What's left to set up, and which addons feed prices |
 | `/gg minutes 10\|30\|60` | How long today's plan should be |
 | `/gg me` | Show only the current character's steps |
 | `/gg shop` | Export the buy steps as an Auctionator shopping list |
@@ -77,6 +84,7 @@ The tests run outside the game with Lua 5.4+ and stub the WoW API. Run them
 from the addon folder:
 
 ```sh
+lua tests/test_standalone.lua   # no other addons
 lua tests/test_spike.lua
 lua tests/test_auctions.lua
 # These read your own saved data:

@@ -17,10 +17,19 @@ local function ItemName(itemID, link) return ns.ItemLabel(itemID, link) end
 -- Units of an item you can expect to sell while you hold it. With Goldwright,
 -- from your own house's proven sales per day; otherwise from TSM's region
 -- figure (which only counts TSM users' sales, so it's far lower).
-local function SellCap(spd, itemID)
+-- With neither (no TSM, no Goldwright), posting gets a guess: one stack, at
+-- most P.guessPostUnits, so the plan still sells things and the Ledger learns
+-- what moves. Crafts never plan on a guess (guess = false).
+local function GuessCap(itemID)
+  local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local stack = getInfo and select(8, getInfo(itemID)) or 1
+  return math.max(1, math.min(stack or 1, P.guessPostUnits))
+end
+
+local function SellCap(spd, itemID, guess)
   local house = itemID and ns.HouseSoldPerDay and ns.HouseSoldPerDay(itemID)
   if house then return math.floor(house * P.houseCapture * P.daysHeld) end
-  if not spd then return 0 end
+  if not spd then return guess and itemID and GuessCap(itemID) or 0 end
   return math.floor(spd * P.houseShare * P.daysHeld)
 end
 
@@ -29,6 +38,10 @@ local function SalesText(spd, itemID)
   if house then
     return string.format("sells ~%d/day on your house (Goldwright); planning for %d over %d days (%d%% of that)",
       math.floor(house + 0.5), SellCap(spd, itemID), P.daysHeld, math.floor(P.houseCapture * 100 + 0.5))
+  end
+  if not spd then
+    return string.format("no sales data for this item (TSM or Goldwright add it); posting %d as a test",
+      SellCap(spd, itemID, true))
   end
   return string.format("sells ~%d/day across the region (TSM users); planning for %d over %d days here",
     spd or 0, SellCap(spd, itemID), P.daysHeld)
@@ -370,7 +383,7 @@ local function PostSteps(steps, holdings, consumed, listed, holds)
         end
       else
         -- Units you already have listed use up the same sell-through.
-        local n = math.min(count, SellCap(p.spd, itemID) - (listed[itemID] or 0))
+        local n = math.min(count, SellCap(p.spd, itemID, true) - (listed[itemID] or 0))
         local hold = n >= 1 and ns.HoldReason and ns.HoldReason(itemID, h.link)
         if hold then
           holds[#holds + 1] = { section = "Hold", id = "hold:" .. itemID, info = true, itemID = itemID,
@@ -509,7 +522,7 @@ function ns.BuildPlan(opts)
   P = ns.Data.plan
   ns.ClearPriceCache()
   local holdings, mail, listed = ns.Holdings()
-  if not holdings then return nil, "Syndicator isn't loaded." end
+  if not holdings then return nil, "No inventory recorded yet." end
   lastHoldings = holdings
   local assets = ns.ComputeAssets()
   local gold = assets and assets.total.gold or 0
@@ -719,6 +732,11 @@ local function Build()
       table.insert(plan.steps, 1, row)
       if plan.milestoneRow then table.insert(plan.steps, 2, plan.milestoneRow) end
     elseif not ok then ns.Safe("path", error, row) end
+  end
+  if ns.SetupRow then
+    local ok, row = pcall(ns.SetupRow)
+    if ok and row then table.insert(plan.steps, 1, row)
+    elseif not ok then ns.Safe("setup", error, row) end
   end
   local nextTier
   for i, t in ipairs(ns.Data.tiers) do

@@ -20,7 +20,7 @@ TSM_API = {
     if src == "VendorSell" then return 5 end
   end }
 local ns = {}
-for _, f in ipairs({ "Data/Cooldowns.lua", "Data/Liquidity.lua", "Core.lua", "UI.lua", "Characters.lua", "Probe.lua", "Prices.lua", "Assets.lua" }) do
+for _, f in ipairs({ "Data/Cooldowns.lua", "Data/Liquidity.lua", "Core.lua", "UI.lua", "Characters.lua", "Inventory.lua", "Probe.lua", "Prices.lua", "Assets.lua" }) do
   assert(loadfile(f))("GoblinGuide", ns)
 end
 handlers[1](nil, "ADDON_LOADED", "GoblinGuide")

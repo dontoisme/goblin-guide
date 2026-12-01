@@ -37,7 +37,7 @@ Syndicator = { API = {
   GetAllCharacters = function() local t = {} for k in pairs(SYNDICATOR_DATA.Characters) do t[#t + 1] = k end return t end,
   GetByCharacterFullName = function(n) return SYNDICATOR_DATA.Characters[n] end } }
 local ns = {}
-for _, f in ipairs({ "Data/Cooldowns.lua", "Data/Liquidity.lua", "Core.lua", "Characters.lua", "Probe.lua", "Auctions.lua", "Assets.lua" }) do
+for _, f in ipairs({ "Data/Cooldowns.lua", "Data/Liquidity.lua", "Core.lua", "Characters.lua", "Inventory.lua", "Probe.lua", "Auctions.lua", "Assets.lua" }) do
   assert(loadfile(f))("GoblinGuide", ns)
 end
 handlers[1](nil, "ADDON_LOADED", "GoblinGuide")

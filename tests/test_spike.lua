@@ -46,7 +46,7 @@ TSM_API = {
 }
 
 local ns = {}
-for _, f in ipairs({ "Data/Cooldowns.lua", "Core.lua", "UI.lua", "Characters.lua", "Probe.lua" }) do
+for _, f in ipairs({ "Data/Cooldowns.lua", "Core.lua", "UI.lua", "Characters.lua", "Inventory.lua", "Probe.lua" }) do
   assert(loadfile(f))("GoblinGuide", ns)
 end
 fire("ADDON_LOADED", "GoblinGuide")

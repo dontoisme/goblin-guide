@@ -1,6 +1,7 @@
 -- Assets: what every character owns and what it's worth, split into liquid
--- and not. Items come from Syndicator (bags, bank, mail, equipped and your
--- own auctions, for all characters); prices from TSM, Auctionator as fallback.
+-- and not. Items come from Syndicator when it's loaded, else Goblin Guide's own
+-- record (Inventory.lua): bags, bank, mail, equipped and your own auctions, for
+-- all characters. Prices from TSM, Auctionator as fallback.
 --
 -- Buckets:
 --   gold      gold on hand
@@ -25,7 +26,7 @@ local SECTIONS = { "bags", "bank", "bankTabs", "mail", "auctions", "equipped" }
 local Price = function(itemID, link) return ns.ItemPrice(itemID, link) end
 
 -------------------------------------------------------------------------------
--- Walking Syndicator's data
+-- Walking inventory data (Syndicator's shape)
 -------------------------------------------------------------------------------
 
 -- Calls fn(item) for every item record under t (Syndicator nests bags > slots).
@@ -59,16 +60,12 @@ local COUNTED = { gold = true, sellable = true, slow = true, vendor = true, onAH
 -- Builds the account picture. Returns { chars = {...}, total = {...}, items = {...} }.
 local function Compute()
   ns.ClearPriceCache()
-  local api = Syndicator and Syndicator.API
-  if not (api and api.GetAllCharacters and api.GetByCharacterFullName) then
-    return nil, "Syndicator isn't loaded."
-  end
   local result = { chars = {}, total = {}, items = {} }
   for _, b in ipairs(BUCKETS) do result.total[b] = 0 end
   local byItem = {}   -- "bucket:itemID" -> aggregated line for the top-items list
 
-  for _, fullName in ipairs(api.GetAllCharacters()) do
-    local data = api.GetByCharacterFullName(fullName)
+  for _, entry in ipairs(ns.InventoryChars()) do
+    local fullName, data = entry[1], entry[2]
     if data and not (data.details and data.details.hidden) then
       local c = { name = fullName, sections = {} }
       for _, b in ipairs(BUCKETS) do c[b] = 0 end
@@ -118,11 +115,9 @@ ns.ComputeAssets = Compute
 -- Also returns mail[shortName] = item count (Collect step) and listed[itemID] =
 -- units you already have up on the AH (they use up the sell-through too).
 function ns.Holdings()
-  local api = Syndicator and Syndicator.API
-  if not (api and api.GetAllCharacters and api.GetByCharacterFullName) then return nil end
   local items, mail, listed = {}, {}, {}
-  for _, fullName in ipairs(api.GetAllCharacters()) do
-    local data = api.GetByCharacterFullName(fullName)
+  for _, entry in ipairs(ns.InventoryChars()) do
+    local fullName, data = entry[1], entry[2]
     if data then
       local short = (data.details and data.details.character or fullName):match("^[^%s%-]+")
       if type(data.auctions) == "table" then
@@ -185,7 +180,7 @@ ns.chat.assets = function(arg)
   for _, c in ipairs(r.chars) do if (c.sections.bank or 0) == 0 then bankless[#bankless + 1] = c.name:match("^[^%s%-]+") end end
   if #bankless > 0 then
     print("  |cffffd100No bank items recorded for " .. table.concat(bankless, ", ") ..
-      ". Syndicator records a bank when it's opened: visit the bank once on each.|r")
+      ". The bank is recorded when it's opened: visit the bank once on each.|r")
   end
   local shown = 0
   local limit = tonumber(arg) or 10
@@ -255,7 +250,7 @@ ns.UI.RegisterTab({
             "Gold " .. money(c.gold), "Sellable " .. money(c.sellable), "Slow sellers " .. money(c.slow),
             "Vendor value " .. money(c.vendor), "On the AH " .. money(c.onAH), "Equipped (not counted) " .. money(c.equipped),
             string.format("Recorded: bags %d, bank %d, mail %d, auctions %d", s.bags or 0, s.bank or 0, s.mail or 0, s.auctions or 0),
-            (s.bank or 0) == 0 and "No bank items recorded: Syndicator records a bank when it's opened." or nil },
+            (s.bank or 0) == 0 and "No bank items recorded: the bank is recorded when it's opened." or nil },
           detail = {
             title = short .. "'s items",
             columns = { { "Item", 250 }, { "Qty", 50, "RIGHT" }, { "Value", 90, "RIGHT" }, { "Kind", 80 },

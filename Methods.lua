@@ -310,7 +310,10 @@ local function CheckMilestone(m, plan)
   end
   local chars = {}
   if m.char then chars[1] = m.char
-  else for key in pairs(ns.db.chars) do chars[#chars + 1] = key:match("^[^%-]+") end end
+  else
+    for key in pairs(ns.db.chars) do chars[#chars + 1] = key:match("^[^%-]+") end
+    table.sort(chars)   -- ties go to the same character every time
+  end
   local best, bestText, bestWho, bestScore = false, "not seen yet", m.char, -math.huge
   for _, who in ipairs(chars) do
     local c = CharData(who)
@@ -408,7 +411,7 @@ function ns.TierPath(plan)
     text = string.format("Next: %s%s  |cffaaaaaa(%s)  %d of %d milestones|r", first.who and (first.who .. ": ") or "",
       first.m.text, first.text, doneN, total),
     why = (function()
-      local w = { "Next milestones (GOBLIN_PATH.md)" }
+      local w = { "Next milestones" }
       for i, r in ipairs(nextLines) do
         w[#w + 1] = string.format("%d. %s%s (%s): %s", i, r.who and (r.who .. ": ") or "", r.m.text, r.text, r.m.unlocks or "")
       end
