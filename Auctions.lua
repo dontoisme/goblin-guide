@@ -127,6 +127,15 @@ local function MailboxSeen()
     if not (p.char == key and p.dueAt <= now) then keep[#keep + 1] = p end
   end
   ns.db.payouts = keep
+  -- Expired listings came back in this mail: they're off the AH now.
+  local c = ns.db.chars[key]
+  if c and c.auctions and c.auctions.list then
+    local list = {}
+    for _, l in ipairs(c.auctions.list) do
+      if l.status == 1 or not l.endsAt or l.endsAt > now then list[#list + 1] = l end
+    end
+    c.auctions.list = list
+  end
 end
 
 local function Short(key) return key and key:match("^[^%-]+") or "?" end
@@ -165,6 +174,67 @@ local function What(p)
   return string.format("%s%s", p.qty and (p.qty .. " ") or "", p.name or (p.itemID and ns.ItemLabel(p.itemID)) or "?")
 end
 
+-- Listings that end soon, and expired ones waiting in a mailbox (an expired
+-- listing goes straight back to the mail). Times come from the listings saved
+-- at your last AH visit, so they count down anywhere.
+-- { soon = { {char, l} } sorted by endsAt, back = { {char, l} }, next }
+function ns.ExpirySummary()
+  local now = time()
+  local out = { soon = {}, back = {} }
+  for key, c in pairs(ns.db.chars) do
+    for _, l in ipairs(c.auctions and c.auctions.list or {}) do
+      if l.status ~= 1 and l.endsAt then
+        if l.endsAt > now then out.soon[#out.soon + 1] = { char = key, l = l }
+        else out.back[#out.back + 1] = { char = key, l = l } end
+      end
+    end
+  end
+  table.sort(out.soon, function(a, b) return a.l.endsAt < b.l.endsAt end)
+  table.sort(out.back, function(a, b) return a.l.endsAt < b.l.endsAt end)
+  out.next = out.soon[1]
+  return out
+end
+
+local function ListingName(l)
+  return string.format("%d %s", l.qty or 1, NameOf(l.link) or (l.itemID and ns.ItemLabel(l.itemID)) or "?")
+end
+
+-- The plan's Collect row for expiries: listings back in a mailbox, and the
+-- next one to end within soonHours.
+function ns.ExpiryRow()
+  local e = ns.ExpirySummary()
+  local soonLimit = time() + ns.Data.liquidity.expirySoonHours * 3600
+  local soon = {}
+  for _, x in ipairs(e.soon) do if x.l.endsAt <= soonLimit then soon[#soon + 1] = x end end
+  if #e.back == 0 and #soon == 0 then return nil end
+  local bits, byChar, order = {}, {}, {}
+  for _, x in ipairs(e.back) do
+    local who = Short(x.char)
+    if not byChar[who] then byChar[who] = 0; order[#order + 1] = who end
+    byChar[who] = byChar[who] + 1
+  end
+  for _, who in ipairs(order) do
+    bits[#bits + 1] = string.format("%d back in %s's mailbox", byChar[who], who)
+  end
+  if soon[1] then
+    bits[#bits + 1] = string.format("next ends: %s (%s) at %s (%s)", ListingName(soon[1].l), Short(soon[1].char),
+      Clock(soon[1].l.endsAt), Wait(soon[1].l.endsAt))
+  end
+  local why = { "Expiring listings", "An expired listing goes back to the mailbox; post it again or sell it elsewhere." }
+  for _, x in ipairs(e.back) do
+    if #why > 9 then break end
+    why[#why + 1] = string.format("%s: %s, back in the mailbox", Short(x.char), ListingName(x.l))
+  end
+  for _, x in ipairs(soon) do
+    if #why > 12 then break end
+    why[#why + 1] = string.format("%s: %s ends at %s (%s)", Short(x.char), ListingName(x.l), Clock(x.l.endsAt), Wait(x.l.endsAt))
+  end
+  why[#why + 1] = "Click for the list."
+  return { section = "Collect", id = "expiring", info = true, gold = 0, minutes = 0,
+           text = "Expiring: " .. table.concat(bits, "; "), why = why,
+           onClick = function() ns.UI.Open("auctions", "expiring") end }
+end
+
 -- Says in chat when a payout reaches a mailbox (also ones that arrived while
 -- you were logged out), and keeps an open Auctions tab counting down.
 local function Tick()
@@ -181,6 +251,19 @@ local function Tick()
   for who, t in pairs(told) do
     ns.Print(string.format("%s from %s is in %s's mailbox.", t.money > 0 and ns.Money(t.money) or "Gold",
       table.concat(t.items, ", "), who))
+  end
+  local back = {}
+  for _, x in ipairs(ns.ExpirySummary().back) do
+    if not x.l.told then
+      x.l.told = true
+      local who = Short(x.char)
+      back[who] = back[who] or {}
+      back[who][#back[who] + 1] = ListingName(x.l)
+      told[who] = told[who] or true
+    end
+  end
+  for who, items in pairs(back) do
+    ns.Print(string.format("Expired, back in %s's mailbox: %s.", who, table.concat(items, ", ")))
   end
   if next(told) and ns.UI.IsShown() then ns.UI.Refresh()
   elseif ns.UI.IsShown("auctions") then ns.UI.Refresh() end
@@ -343,9 +426,8 @@ local STATE = {
 
 local function Left(endsAt)
   if not endsAt then return "" end
-  local s = endsAt - time()
-  if s <= 0 then return " expired" end
-  return string.format(" %dh left", math.ceil(s / 3600))
+  if endsAt <= time() then return " expired" end
+  return " " .. ns.PayoutWait(endsAt) .. " left"
 end
 
 ns.chat.auctions = function()
@@ -419,12 +501,24 @@ local function PayoutLines(filter)
   return out
 end
 
-local FILTER_TITLE = { undercut = "Undercut", high = "Priced high", sold = "Payouts", cheapest = "Cheapest" }
+local function ListingsTile(n)
+  local e = ns.ExpirySummary()
+  local value = tostring(n)
+  if #e.back > 0 then value = value .. "  |cffff5555" .. #e.back .. " expired|r"
+  elseif e.next then value = value .. "  |cffaaaaaa" .. ns.PayoutWait(e.next.l.endsAt) .. "|r" end
+  return { "Listings", value, { "Listings", "Active listings, from your last AH visit on each character.",
+    e.next and string.format("Next to end: %s at %s (in %s).", ListingName(e.next.l), date("%H:%M", e.next.l.endsAt),
+      ns.PayoutWait(e.next.l.endsAt)) or nil,
+    #e.back > 0 and (#e.back .. " expired and back in the mail; opening that mailbox clears them.") or nil,
+    "Click for listings ending within " .. ns.Data.liquidity.expirySoonHours .. "h, and expired ones." }, "expiring" }
+end
+
+local FILTER_TITLE = { undercut = "Undercut", high = "Priced high", sold = "Payouts", expiring = "Ending soon", cheapest = "Cheapest" }
 
 ns.UI.RegisterTab({
   key = "auctions", title = "Auctions", order = 3,
   columns = { { "Item", 250 }, { "Qty", 50, "RIGHT" }, { "Your price", 90, "RIGHT" }, { "Status", 110 },
-              { "Lowest", 85, "RIGHT" }, { "Market", 85, "RIGHT" }, { "Left", 50, "RIGHT" } },
+              { "Lowest", 85, "RIGHT" }, { "Market", 85, "RIGHT" }, { "Left", 70, "RIGHT" } },
   build = function(filter)
     local s = ns.AuctionSummary()
     local money = ns.Money
@@ -436,7 +530,7 @@ ns.UI.RegisterTab({
       for _, line in ipairs(e.lines) do count[line.state] = (count[line.state] or 0) + 1 end
     end
     local head = { tiles = {
-      { "Listings", tostring(s.listings) },
+      ListingsTile(s.listings),
       { "If they all sell", money(s.asking), { "If they all sell", "What you'd receive after the 5% cut." } },
       { "Cheapest", "|cff00ff00" .. (count.cheapest + count.reposted) .. "|r", { "Cheapest", "Nobody is listed below you.",
           count.reposted > 0 and (count.reposted .. " reposted since login: TSM's lowest price is older than your repost.") or nil }, "cheapest" },
@@ -450,12 +544,16 @@ ns.UI.RegisterTab({
       local section = {}
       for _, line in ipairs(e.lines) do
         -- Sold listings are shown as payouts above.
-        if line.state ~= "sold" and (not filter or line.state == filter or (filter == "cheapest" and line.state == "reposted")) then
+        local ends = line.l.endsAt
+        local expiring = ends and ends <= time() + ns.Data.liquidity.expirySoonHours * 3600
+        if line.state ~= "sold" and (not filter or line.state == filter or (filter == "cheapest" and line.state == "reposted")
+            or (filter == "expiring" and expiring)) then
           local l = line.l
           section[#section + 1] = {
             cells = { ns.ItemLabel(l.itemID, l.link), l.qty, line.each and money(line.each) or "?", STATE[line.state],
                       line.low and money(line.low) or "", line.market and money(line.market) or "",
-                      line.state == "sold" and "" or (Left(l.endsAt):gsub(" left", ""):gsub("^ ", "")) },
+                      (l.endsAt and l.endsAt <= time()) and "|cffff5555in mail|r"
+                        or (Left(l.endsAt):gsub(" left", ""):gsub("^ ", "")) },
             itemID = l.itemID,
             onClick = function() ns.ShowInAH(l.itemID) end,
             clickHint = "Click to see it in the auction house.",

@@ -231,6 +231,36 @@ ps = ns.PayoutSummary()
 check(ps.inMail == math.floor(1800 * 0.95) and not ps.next, "now counted as in the mailbox")
 fire("MAIL_SHOW"); fire("MAIL_INBOX_UPDATE"); fire("MAIL_CLOSED")
 check(#ns.PayoutSummary().list == 0 and ns.PayoutRow() == nil, "cleared once the mailbox is opened")
+
+-- Expiry: one listing ends in 2h, one already expired; far-off ones stay quiet.
+local t1 = t0 + 4000
+time = function() return t1 end
+GoblinGuideDB.chars[key].auctions = { time = t1, list = {
+  { itemID = 2589, link = "|cffffffff|Hitem:2589|h[Linen Cloth]|h|r", qty = 20, unit = 30, status = 0, endsAt = t1 + 2 * 3600 },
+  { itemID = 2318, link = "|cffffffff|Hitem:2318|h[Light Leather]|h|r", qty = 5, unit = 150, status = 0, endsAt = t1 - 600 },
+  { itemID = 2770, link = "|cffffffff|Hitem:2770|h[Copper Ore]|h|r", qty = 10, unit = 40, status = 0, endsAt = t1 + 20 * 3600 } } }
+local er = ns.ExpiryRow()
+print("  EXPROW", er and clean(er.text))
+check(er and er.text:find("1 back in Grizzle's mailbox") and er.text:find("20 Linen Cloth") and er.text:find("2h 0m"),
+  "plan row: expired one back in the mail, next ending with its countdown")
+for _, t in ipairs(ns.UI.Tabs()) do if t.key == "auctions" then
+  local head, out = t.build("expiring")
+  for _, l in ipairs(out) do print("  ENDING", clean(l.header or table.concat(l.cells, " | "))) end
+  local names = {}
+  for _, l in ipairs(out) do if l.cells then names[#names + 1] = clean(l.cells[1]) .. "=" .. clean(l.cells[7]) end end
+  local joined = table.concat(names, " ")
+  check(joined:find("%[Light Leather%]=in mail") and joined:find("%[Linen Cloth%]=2h 0m") and not joined:find("Copper"),
+    "ending-soon filter: expired and within 3h, not the 20h one")
+  check(clean(head.tiles[1][2]):find("1 expired"), "listings tile flags the expiry: " .. clean(head.tiles[1][2]))
+end end
+printed = {}
+print = function(...) printed[#printed + 1] = table.concat({ ... }, " ") oldPrint(...) end
+fire("PLAYER_LOGIN")
+print = oldPrint
+check(table.concat(printed, " "):find("Expired, back in Grizzle's mailbox: 5 Light Leather"), "chat says when a listing expires")
+fire("MAIL_SHOW"); fire("MAIL_INBOX_UPDATE"); fire("MAIL_CLOSED")
+local left = GoblinGuideDB.chars[key].auctions.list
+check(#left == 2 and #ns.ExpirySummary().back == 0, "opening the mailbox clears the expired listing")
 time = os.time
 
 print(fails == 0 and "ALL OK" or (fails .. " FAILED"))

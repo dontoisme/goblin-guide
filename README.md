@@ -25,6 +25,9 @@ only reads and suggests.
   sale from the chat message (no need to be at the AH), counts down to the
   mail, and tells you in chat when the gold reaches a character's mailbox,
   including sales that paid out while you were logged out.
+- **Expiring listings**: listings count down to when they end (from your last
+  AH visit), the plan shows what ends soon, and chat tells you when one
+  expires back to a mailbox.
 - **Path**: progress to the next wallet tier, plus a list of long-term
   milestones (professions, levels, cooldown recipes).
 - **Assets, Auctions, Ledger, Market and Characters tabs**: net worth by

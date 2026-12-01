@@ -781,6 +781,11 @@ local function Build()
     if ok and row then plan.steps[#plan.steps + 1] = row
     elseif not ok then ns.Safe("payouts", error, row) end
   end
+  if ns.ExpiryRow then
+    local ok, row = pcall(ns.ExpiryRow)
+    if ok and row then plan.steps[#plan.steps + 1] = row
+    elseif not ok then ns.Safe("expiry", error, row) end
+  end
   if ns.SetupRow then
     local ok, row = pcall(ns.SetupRow)
     if ok and row then table.insert(plan.steps, 1, row)

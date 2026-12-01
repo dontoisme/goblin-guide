@@ -5,6 +5,7 @@ ns.Data = ns.Data or {}
 
 ns.Data.liquidity = {
   ahCut = 0.05,           -- faction AH cut
+  expirySoonHours = 3,    -- listings ending within this show in the plan and the Auctions 'ending soon' filter
   payoutDelay = 3600,     -- a sale's gold reaches the mailbox an hour later (sold listings count down from 60 min)
   -- An item counts as "sellable" (liquid) when TSM's region sold-per-day is
   -- at least this. Region = all US Forever auction houses, so your own house
